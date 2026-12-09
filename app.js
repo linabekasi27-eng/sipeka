@@ -155,12 +155,12 @@ const saveCfg=()=>{store.set('sipeka:cfg2',CFG);DB.pushCfg()};
    Tetap di perangkat masing-masing: draf form, favorit, tema, profil, ukuran kertas, PIN.
    ====================================================================== */
 const FIREBASE_CONFIG={
-  apiKey:'',
-  authDomain:'',
-  projectId:'',
-  storageBucket:'',
-  messagingSenderId:'',
-  appId:''
+  apiKey:'AIzaSyDk7xxZmg-SR7dN7LRAJ23xpUGSDnBXCVG',
+  authDomain:'sipeka-unisa-e255d.firebaseapp.com',
+  projectId:'sipeka-unisa-e255d',
+  storageBucket:'sipeka-unisa-e255d.firebasestorege.app',
+  messagingSenderId:'1:193799746467:web:1728df7b88c500db81e016',
+  appId:'G-1S1RJ942ZH'
 };
 const FB_SDK='10.12.5';                      // versi Firebase JS SDK dari CDN gstatic
 const SYNC={settings:true,hist:true,counter:true};  // matikan bagian tertentu dengan false
