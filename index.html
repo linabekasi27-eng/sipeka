@@ -697,6 +697,10 @@ html.theme-anim,html.theme-anim *,html.theme-anim *::before,html.theme-anim *::a
 /* ===== admin: riwayat + ACC ===== */
 .accb{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--ok);color:#fff;font-size:.68rem;font-weight:800;vertical-align:middle}
 .accb.wait{background:#f2c500;color:#4a3a00}
+.live{display:inline-block;width:9px;height:9px;border-radius:50%;background:#aab4c8;margin-right:7px}
+.live.on{background:var(--ok);box-shadow:0 0 0 0 rgba(30,160,90,.6);animation:livep 1.8s infinite}
+@keyframes livep{70%{box-shadow:0 0 0 8px rgba(30,160,90,0)}100%{box-shadow:0 0 0 0 rgba(30,160,90,0)}}
+#viewAdm .stats{grid-template-columns:repeat(2,1fr)}
 
 </style>
 </head>
@@ -830,6 +834,9 @@ html.theme-anim,html.theme-anim *,html.theme-anim *::before,html.theme-anim *::a
   <section id="viewAdm" class="view page hide no-print">
     <div class="pgh"><h2>Riwayat Admin</h2><p>Pantau surat yang dibuat pengguna, lalu beri ACC.</p></div>
     <div class="btnrow" style="margin:0 0 12px"><button class="btn line sm" type="button" data-ahist="back">&larr; Kembali ke Pengaturan</button></div>
+    <div class="stats" id="admStats"></div>
+    <p class="mut" id="admFac" style="margin:10px 2px 0"></p>
+    <p class="mut" id="admLive" style="margin:4px 2px 12px"></p>
     <div id="admNote"></div>
     <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="admq" type="search" placeholder="Cari nomor, nama, atau jenis surat" aria-label="Cari surat"></div>
     <div class="chips" id="admChips"></div>
@@ -1085,6 +1092,7 @@ const SYNC_TXT={
   error:['Gagal','Gagal terhubung ke Firebase. Ketuk untuk mencoba lagi.']
 };
 function setSync(st,msg){
+  try{if(S.view==='Adm')setTimeout(renderAdm,0)}catch(e){}
   DB.state=st;const el=document.getElementById('syncPill');if(!el)return;
   el.dataset.s=st;el.querySelector('b').textContent=SYNC_TXT[st][0];
   el.title=msg||SYNC_TXT[st][1];el.setAttribute('aria-label','Status sinkronisasi: '+SYNC_TXT[st][0]);
@@ -1178,7 +1186,11 @@ const DB={
     DB.mark(sig);clearTimeout(DB.pt);
     DB.pt=setTimeout(()=>{const M=DB.m;M.setDoc(M.doc(DB.fs,FBC.settings,'global'),Object.assign(clone(s),{updatedAt:new Date().toISOString()})).catch(DB.fail)},force?0:250);
   },
-  putHist(h){if(!DB.on||!SYNC.hist)return;const M=DB.m;M.setDoc(M.doc(DB.fs,FBC.hist,String(h.id)),packHist(h)).catch(DB.fail)},
+  putHist(h,edit){
+    if(!DB.on||!SYNC.hist)return;const M=DB.m,d=packHist(h);
+    if(edit){delete d.st;delete d.acc;delete d.accAt}   // simpan ulang surat tidak boleh menimpa status/ACC dari admin
+    M.setDoc(M.doc(DB.fs,FBC.hist,String(h.id)),d,{merge:true}).catch(DB.fail)
+  },
   patchHist(id,patch){if(!DB.on||!SYNC.hist)return;const M=DB.m;M.updateDoc(M.doc(DB.fs,FBC.hist,String(id)),patch).catch(e=>{if(!e||e.code!=='not-found')DB.fail(e)})},
   delHist(id){if(!DB.on||!SYNC.hist)return;const M=DB.m;M.deleteDoc(M.doc(DB.fs,FBC.hist,String(id))).catch(DB.fail)},
   setCounter(fac,svc,n){if(!DB.on||!SYNC.counter)return Promise.resolve();const M=DB.m;return M.setDoc(M.doc(DB.fs,FBC.counter,fac+'_'+svc),{fac,svc,n,at:new Date().toISOString()}).catch(DB.fail)},
@@ -1221,6 +1233,8 @@ const DB={
 /* segarkan tampilan saat data dari awan berubah */
 function refreshHistUI(){
   if(typeof renderAdm==='function'&&S.view==='Adm')renderAdm();
+  {const all=store.get('sipeka:hist',[]),a=document.getElementById('admTot'),w=document.getElementById('admWait');
+   if(a)a.textContent=all.length;if(w)w.textContent=all.filter(x=>!x.acc).length}
   updBadge();
   if(S.view==='Home'){renderStats();renderQuick()}
   if(S.view==='Hist')renderHist();
@@ -1579,10 +1593,11 @@ function renderQuick(){
   const ids=[...fv,...rec].filter(id=>SVMAP[id]).slice(0,8);
   $('#quick').innerHTML=ids.length?`<div class="qt">Akses cepat</div><div class="qrow">${ids.map(id=>`<button class="qchip" data-id="${id}"><span class="ico">${ico(SVMAP[id].icon)}</span>${esc(SVMAP[id].title)}</button>`).join('')}</div>`:'';
 }
+function setStat(id,v){const e=document.getElementById(id);if(!e)return;e._cu=(e._cu||0)+1;e.textContent=v}   // _cu: batalkan animasi hitung bila angka baru datang
 function renderStats(){
   const h=store.get('sipeka:hist',[]).filter(x=>(x.fac||'fikes')===F.id);
-  $('#stTotal').textContent=h.length;
-  $('#stDone').textContent=h.filter(x=>(x.st||0)===3).length;
+  setStat('stTotal',h.length);
+  setStat('stDone',h.filter(x=>(x.st||0)===3).length);
 }
 function openSvcFromEl(el){const id=el.dataset.id;if(id)openService(id)}
 $('#svcList').addEventListener('click',e=>{
@@ -1776,7 +1791,7 @@ async function commitNow(){
     store.set('sipeka:hist',hist.slice(0,DB.on&&SYNC.hist?HIST_LIMIT:100));
   }else{
     const hist=store.get('sipeka:hist',[]);
-    const h=hist.find(x=>x.id===S.hid);if(h){h.data=JSON.parse(JSON.stringify(S.data));h.nomor=no.text;h.ringkas=summaryOf();DB.putHist(h)}
+    const h=hist.find(x=>x.id===S.hid);if(h){h.data=JSON.parse(JSON.stringify(S.data));h.nomor=no.text;h.ringkas=summaryOf();DB.putHist(h,true)}
     store.set('sipeka:hist',hist.slice(0,DB.on&&SYNC.hist?HIST_LIMIT:100));
   }
   store.set(ck('draft',s.id),S.data);
@@ -1941,13 +1956,18 @@ const AH={q:'',f:'all'};
 function admHistCard(L){
   if(L)return lockBox('Riwayat surat admin');
   const w=store.get('sipeka:hist',[]).filter(h=>!h.acc).length;
-  return `<div class="card"><h3>Riwayat surat (admin)</h3><p class="mut">Lihat riwayat surat yang dibuat pengguna, lalu beri ACC. ${w?`<b>${w}</b> surat menunggu ACC.`:'Tidak ada surat yang menunggu ACC.'}</p><div class="btnrow"><button class="btn add sm" data-ahist="open"><span data-ico="open"></span>Buka riwayat admin</button></div></div>`;
+  return `<div class="card"><h3>Riwayat surat (admin)</h3><p class="mut">Lihat riwayat surat yang dibuat pengguna, lalu beri ACC. Total <b id="admTot">${store.get('sipeka:hist',[]).length}</b> surat, <b id="admWait">${w}</b> menunggu ACC.</p><div class="btnrow"><button class="btn add sm" data-ahist="open"><span data-ico="open"></span>Buka riwayat admin</button></div></div>`;
 }
 function renderAdm(){
   if(hasPin()&&!ADM.ok){go('Set');toast('Buka kunci admin dulu');return}
   const all=store.get('sipeka:hist',[]),q=AH.q.toLowerCase();
   const nw=all.filter(h=>!h.acc).length,na=all.length-nw;
   const list=all.filter(h=>(AH.f==='all'||(AH.f==='acc'?h.acc:!h.acc))&&(!q||(h.title+' '+h.nomor+' '+(h.ringkas||'')).toLowerCase().includes(q)));
+  const now=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const sCount=i=>all.filter(h=>(h.st||0)===i).length;
+  $('#admStats').innerHTML=`<div class="stat"><b>${all.length}</b><span>Total surat</span></div><div class="stat"><b>${nw}</b><span>Menunggu ACC</span></div><div class="stat"><b>${na}</b><span>Sudah ACC</span></div><div class="stat"><b>${sCount(3)}</b><span>Status selesai</span></div>`;
+  $('#admFac').innerHTML='Per fakultas: '+Object.values(FACS).map(f=>`<b>${f.short}</b> ${all.filter(h=>(h.fac||'fikes')===f.id).length}`).join(' · ');
+  $('#admLive').innerHTML=DB.on?`<span class="live ${DB.state==='online'?'on':''}"></span>${DB.state==='online'?'Real-time aktif':(SYNC_TXT[DB.state]||[''])[0]} · diperbarui ${now}`:'';
   $('#admNote').innerHTML=DB.on?'':'<div class="lockbox" style="display:block;margin-bottom:12px"><b>Mode lokal</b><span class="mut">Yang tampil hanya surat dari browser ini. Isi <code>FIREBASE_CONFIG</code> di app.js supaya surat dari HP/laptop pengguna lain ikut masuk ke sini.</span></div>';
   $('#admChips').innerHTML=[['all','Semua '+all.length],['wait','Menunggu ACC '+nw],['acc','Sudah ACC '+na]].map(c=>`<button class="chip" data-af="${c[0]}" aria-pressed="${AH.f===c[0]}">${c[1]}</button>`).join('');
   $('#admList').innerHTML=list.length?list.map(h=>{
@@ -2199,8 +2219,8 @@ addEventListener('hashchange',()=>{if(location.hash.startsWith('#s=')){document.
   let introDone=false;
   function countUp(el){
     const to=parseInt(el.textContent,10);if(!(to>0))return;
-    const t0=performance.now(),d=650;
-    (function f(now){const p=Math.min((now-t0)/d,1);el.textContent=Math.round(to*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f);else el.textContent=to})(t0);
+    const k=el._cu=(el._cu||0)+1,t0=performance.now(),d=650;
+    (function f(now){if(el._cu!==k)return;const p=Math.min((now-t0)/d,1);el.textContent=Math.round(to*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f);else el.textContent=to})(t0);
   }
   function enterView(v){
     if(!v||v.id==='viewForm')return;
