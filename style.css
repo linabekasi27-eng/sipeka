@@ -684,28 +684,6 @@ html.theme-anim,html.theme-anim *,html.theme-anim *::before,html.theme-anim *::a
 @media(max-width:460px){.syncpill{padding:0;width:34px;justify-content:center}.syncpill b{display:none}}
 @media print{.syncpill{display:none!important}}
 
-/* ===== gerbang login admin (di depan landing page) ===== */
-#loginGate{display:none}
-body.gated{overflow:hidden}
-body.gated #landing,body.gated .topbar,body.gated main.wrap,body.gated .bnav,body.gated #fab{display:none!important}
-body.gated #loginGate{display:grid}
-#loginGate{position:fixed;inset:0;z-index:45;place-items:center;padding:22px 18px calc(22px + env(safe-area-inset-bottom,0px));overflow-y:auto;background:linear-gradient(165deg,#062f73,#0b4fb3 62%,#3a78d8);color:#14213d}
-.lg-bg{position:fixed;inset:0;background:center 30%/cover no-repeat;opacity:.38;filter:blur(2px);transform:scale(1.04);animation:lpZoom 24s ease-in-out infinite alternate}
-#loginGate::before{content:"";position:fixed;inset:0;background:linear-gradient(180deg,rgba(6,47,115,.55),rgba(11,79,179,.25))}
-.lg-card{position:relative;width:min(100%,420px);margin:auto;background:#fff;border-radius:30px;padding:30px 24px 26px;text-align:left;box-shadow:0 26px 64px rgba(3,15,45,.5);animation:lpUp .6s cubic-bezier(.2,.7,.2,1) backwards}
-.lg-logo{width:112px;height:112px;margin:0 auto 14px;filter:drop-shadow(0 8px 14px rgba(0,0,0,.25))}
-.lg-logo>*{width:100%;height:100%;display:block}
-.lg-card h1{margin:0;text-align:center;font-size:1.9rem;font-weight:800;letter-spacing:-.01em;color:#0a2f73}
-.lg-desc{margin:10px 4px 18px;text-align:center;color:#4a5876;font-size:.98rem;line-height:1.55}
-.lg-card label{display:block;margin:12px 0 6px;font-weight:700;font-size:.95rem;color:#14213d}
-.lg-card input{width:100%;height:54px;padding:0 16px;border:2px solid #aab4c8;border-radius:16px;background:#fff;color:#14213d;font:inherit;font-size:1rem}
-.lg-card input:focus{outline:3px solid #0b4fb3;outline-offset:1px;border-color:#0b4fb3}
-.lg-card .pw input{padding-right:52px}
-.lg-card .pwtog{color:#63708c}
-.lg-card .pwtog:hover{background:#e9f0fd;color:#0b4fb3}
-.lg-err{min-height:1.3em;margin:10px 2px 0;color:#d93a4a;font-size:.88rem;font-weight:600}
-.lg-btn{width:100%;height:56px;margin-top:10px;border:0;border-radius:16px;background:#f2c500;color:#0a2f73;font:inherit;font-size:1.08rem;font-weight:800;cursor:pointer;box-shadow:0 12px 24px rgba(0,0,0,.22);transition:transform .15s,filter .15s}
-.lg-btn:hover{filter:brightness(1.05)}
-.lg-btn:active{transform:translateY(1px) scale(.99)}
-.lg-btn:disabled{opacity:.55;cursor:not-allowed}
-@media (prefers-reduced-motion: reduce){.lg-bg,.lg-card{animation:none}}
+/* ===== admin: riwayat + ACC ===== */
+.accb{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--ok);color:#fff;font-size:.68rem;font-weight:800;vertical-align:middle}
+.accb.wait{background:#f2c500;color:#4a3a00}
