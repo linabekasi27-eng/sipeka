@@ -7,8 +7,7 @@ const store={
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const LOGIN={ok:(()=>{try{return sessionStorage.getItem('sipeka:login')==='1'}catch(e){return false}})()};
-const ADM={ok:LOGIN.ok};   // kunci admin terbuka sementara selama halaman Pengaturan dibuka
+const ADM={ok:false};   // kunci admin terbuka sementara selama halaman Pengaturan dibuka
 const p2=n=>String(n).padStart(2,'0');
 const p3=n=>String(n).padStart(3,'0');
 const HARI=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
@@ -191,8 +190,8 @@ function applyShared(s){
   if(s.f)Object.keys(FACS).forEach(id=>{const c=s.f[id];if(c)FK.forEach(k=>{if(isStr(c[k]))CFG.f[id][k]=c[k]})});
   return JSON.stringify(sharedOf(CFG))!==before;
 }
-const packHist=h=>clone({id:h.id,fac:h.fac||'fikes',svc:h.svc,title:h.title||'',nomor:h.nomor||'',ringkas:h.ringkas||'',at:h.at,st:h.st||0,by:h.by||DB.uid,data:h.data||{}});
-const unpackHist=h=>({id:h.id,fac:h.fac||'fikes',svc:h.svc,title:h.title||'',nomor:h.nomor||'',ringkas:h.ringkas||'',at:h.at,st:+h.st||0,by:h.by||'',data:h.data||{}});
+const packHist=h=>clone({id:h.id,fac:h.fac||'fikes',svc:h.svc,title:h.title||'',nomor:h.nomor||'',ringkas:h.ringkas||'',at:h.at,st:h.st||0,acc:h.acc?1:0,accAt:h.accAt||'',by:h.by||DB.uid,data:h.data||{}});
+const unpackHist=h=>({id:h.id,fac:h.fac||'fikes',svc:h.svc,title:h.title||'',nomor:h.nomor||'',ringkas:h.ringkas||'',at:h.at,st:+h.st||0,acc:+h.acc?1:0,accAt:h.accAt||'',by:h.by||'',data:h.data||{}});
 const ckF=(p,fac,id)=>`sipeka:${p}:${fac}:${id}`;
 
 /* lencana status sinkronisasi di bilah atas */
@@ -339,6 +338,7 @@ const DB={
 };
 /* segarkan tampilan saat data dari awan berubah */
 function refreshHistUI(){
+  if(typeof renderAdm==='function'&&S.view==='Adm')renderAdm();
   updBadge();
   if(S.view==='Home'){renderStats();renderQuick()}
   if(S.view==='Hist')renderHist();
@@ -642,12 +642,13 @@ function sanitize(s,d){
 function fillIcons(root){(root||document).querySelectorAll('[data-ico]').forEach(e=>{if(!e.firstChild)e.innerHTML=ico(e.dataset.ico)})}
 function updBadge(){const n=store.get('sipeka:hist',[]).filter(h=>(h.st||0)<3).length,b=$('#nbHist');b.textContent=n>99?'99+':n;b.classList.toggle('hide',!n)}
 function go(v){
-  ['Home','Hist','Set','Form'].forEach(n=>$('#view'+n).classList.toggle('hide',n!==v));
-  S.view=v;if(v!=='Set')ADM.ok=LOGIN.ok;else if(LOGIN.ok)ADM.ok=true;
+  ['Home','Hist','Set','Adm','Form'].forEach(n=>$('#view'+n).classList.toggle('hide',n!==v));
+  S.view=v;if(v!=='Set'&&v!=='Adm')ADM.ok=false;
   document.querySelectorAll('.bnav button').forEach(b=>b.classList.toggle('on',b.dataset.go===v||(v==='Form'&&b.dataset.go==='Home')));
   if(v==='Home'){renderStats();renderQuick();renderInfoBar()}
   if(v==='Hist')renderHist();
   if(v==='Set')renderSettings();
+  if(v==='Adm')renderAdm();
   updBadge();window.scrollTo({top:0});
 }
 function exitPublic(){
@@ -724,7 +725,7 @@ function renderHist(){
   $('#hChips').innerHTML=`<button class="chip" data-hs="-1" aria-pressed="${HS.st<0}">Semua ${all.length}</button>`+STEPS.map((s,i)=>`<button class="chip" data-hs="${i}" aria-pressed="${HS.st===i}">${s} ${cnt(i)}</button>`).join('');
   $('#hList').innerHTML=list.length?list.map(h=>{
     const f=FACS[h.fac||'fikes'],st=h.st||0;
-    return `<article class="hcard" style="--pri:${f.pri};${fv(f)}"><div class="hh"><b><span class="badge">${f.short}</span>${esc(h.title)}</b><small>${esc(h.nomor)}</small><small>${esc(h.ringkas||'-')} · ${new Date(h.at).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})}</small></div>
+    return `<article class="hcard" style="--pri:${f.pri};${fv(f)}"><div class="hh"><b><span class="badge">${f.short}</span>${esc(h.title)}${h.acc?'<span class="accb">✓ ACC</span>':''}</b><small>${esc(h.nomor)}</small><small>${esc(h.ringkas||'-')} · ${new Date(h.at).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})}</small></div>
     <div class="steps">${STEPS.map((s,i)=>`<button class="stp${i<=st?' on':''}${i===st?' cur':''}" data-hst="${h.id}" data-i="${i}" aria-label="Status ${s}"><i></i>${s}</button>`).join('')}</div>
     <div class="btnrow"><button class="btn ghost sm" data-hopen="${h.id}"><span data-ico="open"></span>Buka</button><button class="btn line sm" data-hdup="${h.id}"><span data-ico="copy"></span>Duplikat</button><button class="btn line sm" data-hdel="${h.id}" style="color:var(--danger)"><span data-ico="trash"></span>Hapus</button></div></article>`}).join(''):`<div class="empty">${all.length?'Tidak ada surat yang cocok dengan filter.':'Belum ada surat. Riwayat muncul otomatis setelah kamu menekan tombol Download/Cetak PDF.'}</div>`;
   fillIcons($('#hList'));updBadge();
@@ -1049,51 +1050,42 @@ const lockBox=t=>`<div class="lockbox"><span class="ico" data-ico="lock"></span>
 function adminCard(L){
   const open='<button class="btn add sm" data-lk="open"><span data-ico="lock"></span>Buka kunci</button>',lock='<button class="btn add sm" data-lk="lock"><span data-ico="lock"></span>Kunci sekarang</button>';
   if(!hasPin())return `<div class="card"><h3>Kunci admin</h3><p class="mut">Kunci bagian Profil Dosen dan data Dekan di kop surat dengan PIN, supaya hanya admin yang bisa mengubahnya.</p><div class="btnrow"><button class="btn add sm" data-lk="set"><span data-ico="lock"></span>Buat PIN admin</button></div></div>`;
-  if(pinFixed)return `<div class="card"><h3>Kunci admin</h3><p class="mut">${LOGIN.ok&&!L?'Kamu login sebagai admin, jadi data dosen dan Dekan terbuka selama kamu belum keluar.':L?'Profil Dosen dan data Dekan terkunci. Kunci ini aktif otomatis di semua perangkat.':'Terbuka sementara. Terkunci lagi otomatis saat kamu pindah menu.'}</p><div class="btnrow">${L?open:(LOGIN.ok?'<button class="btn add sm" data-lk="logout"><span data-ico="lock"></span>Keluar admin</button>':lock)}</div></div>`;
+  if(pinFixed)return `<div class="card"><h3>Kunci admin</h3><p class="mut">${L?'Profil Dosen dan data Dekan terkunci. Kunci ini aktif otomatis di semua perangkat.':'Terbuka sementara. Terkunci lagi otomatis saat kamu pindah menu.'}</p><div class="btnrow">${L?open:lock}</div></div>`;
   return `<div class="card"><h3>Kunci admin</h3><p class="mut">${L?'Profil Dosen dan data Dekan sedang terkunci di perangkat ini.':'Terbuka sementara. Terkunci lagi otomatis saat kamu pindah menu.'}</p><div class="btnrow">${L?open:lock+'<button class="btn line sm" data-lk="change">Ganti PIN</button><button class="btn line sm" data-lk="clear" style="color:var(--danger)">Hapus PIN</button>'}</div>
     ${L?'':`<div class="lockbox" style="display:block"><b>Berlakukan di semua perangkat</b><span class="mut">PIN ini baru berlaku di browser ini. Salin kode di bawah, lalu tempel di baris <code>const ADMIN_PIN_HASH=''</code> pada file aplikasi (di antara tanda kutip). Setelah file itu dipasang ulang, semua perangkat otomatis terkunci.</span><input id="pinCode" readonly value="${esc(store.get(PINKEY,''))}" style="margin-top:8px"><div class="btnrow"><button class="btn ghost sm" data-lk="copy"><span data-ico="copy"></span>Salin kode</button></div></div>`}</div>`;
 }
-/* ---------- gerbang login admin (tampil paling depan, sebelum landing page) ----------
-   Username dan password disimpan sebagai hash (bukan teks biasa). SIPEKA tidak punya
-   server, jadi ini tetap kunci lunak di sisi browser, sama seperti PIN admin. */
-const LG_USER_HASH='1byqryln0a7',LG_PASS_HASH='19hupbe495k';
-let lgFail=0,lgLock=0,lgTimer=0;
-function setLoginState(on){
-  LOGIN.ok=on;ADM.ok=on;
-  try{on?sessionStorage.setItem('sipeka:login','1'):sessionStorage.removeItem('sipeka:login')}catch(e){}
+/* ---------- admin: riwayat surat + ACC ---------- */
+const AH={q:'',f:'all'};
+function admHistCard(L){
+  if(L)return lockBox('Riwayat surat admin');
+  const w=store.get('sipeka:hist',[]).filter(h=>!h.acc).length;
+  return `<div class="card"><h3>Riwayat surat (admin)</h3><p class="mut">Lihat riwayat surat yang dibuat pengguna, lalu beri ACC. ${w?`<b>${w}</b> surat menunggu ACC.`:'Tidak ada surat yang menunggu ACC.'}</p><div class="btnrow"><button class="btn add sm" data-ahist="open"><span data-ico="open"></span>Buka riwayat admin</button></div></div>`;
 }
-function resetGate(){
-  $('#lgUser').value='';$('#lgPass').value='';$('#lgErr').textContent='';
-  const pw=$('#lgPass'),eye=$('#lgEye');pw.type='password';eye.innerHTML=PW_ON;
-  eye.setAttribute('aria-pressed','false');eye.setAttribute('aria-label','Lihat password');
+function renderAdm(){
+  if(hasPin()&&!ADM.ok){go('Set');toast('Buka kunci admin dulu');return}
+  const all=store.get('sipeka:hist',[]),q=AH.q.toLowerCase();
+  const nw=all.filter(h=>!h.acc).length,na=all.length-nw;
+  const list=all.filter(h=>(AH.f==='all'||(AH.f==='acc'?h.acc:!h.acc))&&(!q||(h.title+' '+h.nomor+' '+(h.ringkas||'')).toLowerCase().includes(q)));
+  $('#admNote').innerHTML=DB.on?'':'<div class="lockbox" style="display:block;margin-bottom:12px"><b>Mode lokal</b><span class="mut">Yang tampil hanya surat dari browser ini. Isi <code>FIREBASE_CONFIG</code> di app.js supaya surat dari HP/laptop pengguna lain ikut masuk ke sini.</span></div>';
+  $('#admChips').innerHTML=[['all','Semua '+all.length],['wait','Menunggu ACC '+nw],['acc','Sudah ACC '+na]].map(c=>`<button class="chip" data-af="${c[0]}" aria-pressed="${AH.f===c[0]}">${c[1]}</button>`).join('');
+  $('#admList').innerHTML=list.length?list.map(h=>{
+    const f=FACS[h.fac||'fikes'],st=h.st||0;
+    return `<article class="hcard" style="--pri:${f.pri};${fv(f)}"><div class="hh"><b><span class="badge">${f.short}</span>${esc(h.title)}${h.acc?'<span class="accb">✓ ACC</span>':'<span class="accb wait">Menunggu ACC</span>'}</b><small>${esc(h.nomor)}</small><small>${esc(h.ringkas||'-')} · ${new Date(h.at).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})}</small><small>Status: ${STEPS[st]}${h.acc&&h.accAt?' · di-ACC '+new Date(h.accAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}):''}</small></div>
+    <div class="btnrow"><button class="btn ${h.acc?'line':'add'} sm" data-acc="${h.id}">${h.acc?'Batalkan ACC':'✓ ACC surat'}</button><button class="btn ghost sm" data-hopen="${h.id}"><span data-ico="open"></span>Buka</button></div></article>`}).join(''):`<div class="empty">${all.length?'Tidak ada surat yang cocok dengan filter.':'Belum ada surat dari pengguna.'}</div>`;
+  fillIcons($('#viewAdm'));
 }
-function showGate(){resetGate();document.body.classList.add('gated');window.scrollTo({top:0});setTimeout(()=>$('#lgUser').focus(),150)}
-function doLogout(){setLoginState(false);exitPublic();S.svc=null;go('Home');document.body.classList.add('land');showGate()}
-function lgTick(){
-  const s=Math.ceil((lgLock-Date.now())/1000),b=$('#lgBtn');
-  if(s>0){$('#lgErr').textContent='Terlalu banyak percobaan. Coba lagi dalam '+s+' detik.';b.disabled=true;return}
-  clearInterval(lgTimer);lgTimer=0;b.disabled=false;lgFail=0;$('#lgErr').textContent='';
-}
-$('#loginForm').addEventListener('submit',e=>{
-  e.preventDefault();
-  if(Date.now()<lgLock)return;
-  const u=$('#lgUser').value.replace(/\s+/g,'').toLowerCase(),p=$('#lgPass').value.replace(/\s+/g,'');   // abaikan spasi yang sering ditambah otomatis oleh keyboard HP
-  if(!u||!p){$('#lgErr').textContent='Username dan password wajib diisi.';return}
-  if(hashPin(u)===LG_USER_HASH&&hashPin(p)===LG_PASS_HASH){
-    lgFail=0;setLoginState(true);resetGate();
-    document.body.classList.remove('gated');window.scrollTo({top:0});toast('Login berhasil');return;
-  }
-  lgFail++;$('#lgPass').value='';
-  if(lgFail>=5){lgLock=Date.now()+30000;clearInterval(lgTimer);lgTimer=setInterval(lgTick,500);lgTick();return}
-  $('#lgErr').textContent='Username atau password salah.';$('#lgPass').focus();
+$('#admq').addEventListener('input',e=>{AH.q=e.target.value;renderAdm()});
+$('#admChips').addEventListener('click',e=>{const c=e.target.closest('[data-af]');if(c){AH.f=c.dataset.af;renderAdm()}});
+$('#admList').addEventListener('click',e=>{
+  const o=e.target.closest('[data-hopen]');if(o){openHistEntry(o.dataset.hopen);return}
+  const b=e.target.closest('[data-acc]');if(!b)return;
+  const hist=store.get('sipeka:hist',[]),h=hist.find(x=>String(x.id)===b.dataset.acc);if(!h)return;
+  h.acc=h.acc?0:1;h.accAt=h.acc?new Date().toISOString():'';
+  store.set('sipeka:hist',hist);DB.patchHist(h.id,{acc:h.acc,accAt:h.accAt});
+  renderAdm();toast(h.acc?'Surat di-ACC':'ACC dibatalkan');
 });
-$('#lgEye').addEventListener('mousedown',e=>e.preventDefault());
-$('#lgEye').addEventListener('click',()=>{
-  const i=$('#lgPass'),show=i.type==='password',t=$('#lgEye');
-  i.type=show?'text':'password';t.innerHTML=show?PW_OFF:PW_ON;
-  t.setAttribute('aria-pressed',show);t.setAttribute('aria-label',show?'Sembunyikan password':'Lihat password');i.focus();
-});
-$('#lgEye').innerHTML=PW_ON;
+$('#viewAdm').addEventListener('click',e=>{if(e.target.closest('[data-ahist="back"]'))go('Set')});
+$('#setBody').addEventListener('click',e=>{if(e.target.closest('[data-ahist="open"]'))go('Adm')});
 
 /* ---------- link admin: data dosen/dekan/pengaturan umum pindah otomatis ke HP/laptop admin lain ---------- */
 const FKEYS=['dekan','nidn','alamat','status','kode'],DKEYS=['nama','nidn','hb'],GKEYS=['kota','wa','jam','lokasi'];
@@ -1132,6 +1124,7 @@ function renderSettings(){
   if(p.peran==='dosen')prof='<p class="mut" style="margin:10px 0 0">Form Surat Tugas Dosen terisi otomatis dari kartu <b>Data Dosen (admin)</b> di atas.</p>';
   $('#setBody').innerHTML=`
   ${adminCard(L)}
+  ${admHistCard(L)}
   ${dosenCard(L)}
   <div class="card"><h3>Profil (isi form otomatis)</h3><p class="mut">Data ini mengisi form baru secara otomatis. Kamu tetap bisa mengubahnya di form.</p>
     ${seg('data-peran',[['','Tidak dipakai'],['mahasiswa','Mahasiswa'],['dosen','Dosen']],p.peran)}${prof}</div>
@@ -1176,7 +1169,6 @@ $('#setBody').addEventListener('click',async e=>{
   if(b=q('data-lk')){
     const a=b.dataset.lk;
     if(a==='open'){if(await needPin('Masukkan PIN admin untuk membuka Profil Dosen dan data Dekan.'))renderSettings();return}
-    if(a==='logout'){doLogout();return}
     if(a==='lock'){ADM.ok=false;renderSettings();toast('Terkunci');return}
     if(a==='copy'){const v=store.get(PINKEY,'');navigator.clipboard.writeText(v).then(()=>toast('Kode kunci disalin')).catch(()=>{const i=$('#pinCode');if(i){i.focus();i.select()}toast('Salin manual dari kotak kode.')});return}
     if(a==='set'||a==='change'){
@@ -1267,9 +1259,6 @@ const gate=$('#lpGedung').src;
 $('#heroBg').style.setProperty('--gedung','url("'+gate+'")');
 $('#lpBg').style.backgroundImage='url("'+gate+'")';
 $('#lpLogo').innerHTML=logo('UNIVERSITAS ISLAM AL-IHYA • KUNINGAN •','unisa');
-$('#lgLogo').innerHTML=logo('UNIVERSITAS ISLAM AL-IHYA • KUNINGAN •','unisa');
-$('#lgBg').style.backgroundImage='url("'+gate+'")';
-if(document.body.classList.contains('gated'))setTimeout(()=>$('#lgUser').focus(),350);
 setLpJam();
 $('#lpChips').innerHTML=Object.values(FACS).map(f=>`<li style="${fv(f)}"><b>${esc(f.short)}</b>${esc(f.name)}</li>`).join('');
 const FEAT=[
